@@ -1,26 +1,16 @@
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::Utc;
-use serde::{Deserialize, Deserializer, Serialize};
+use kuotes_database::{Patch, Quote, Reference};
+use serde::{Deserialize, Deserializer};
 
 use crate::Failure;
 
-#[derive(Clone, Debug, Deserialize, Serialize, sqlx::FromRow)]
-pub struct Quote {
-    pub quote: String,
-    pub author: String,
-    pub notes: Option<String>,
-    pub date_added: String,
-    pub category: Option<String>,
-}
-
-pub type Reference = (String, String);
-
-pub fn reference(record: &Quote) -> String {
+pub(super) fn reference(record: &Quote) -> String {
     let value = serde_json::json!([record.quote, record.author]);
     URL_SAFE_NO_PAD.encode(value.to_string())
 }
 
-pub fn parse_reference(value: &str) -> Result<Reference, Failure> {
+pub(super) fn parse_reference(value: &str) -> Result<Reference, Failure> {
     let bytes = URL_SAFE_NO_PAD
         .decode(value)
         .map_err(|_| Failure::Missing)?;
@@ -29,15 +19,15 @@ pub fn parse_reference(value: &str) -> Result<Reference, Failure> {
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Edit {
+pub(super) struct Edit {
     #[serde(default, deserialize_with = "present")]
-    pub quote: Option<Option<String>>,
+    quote: Option<Option<String>>,
     #[serde(default, deserialize_with = "present")]
-    pub author: Option<Option<String>>,
+    author: Option<Option<String>>,
     #[serde(default, deserialize_with = "present")]
-    pub notes: Option<Option<String>>,
+    notes: Option<Option<String>>,
     #[serde(default, deserialize_with = "present")]
-    pub category: Option<Option<String>>,
+    category: Option<Option<String>>,
 }
 
 fn present<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Option<String>>, D::Error> {
@@ -51,7 +41,7 @@ fn required(value: Option<String>, label: &'static str, limit: usize) -> Result<
 }
 
 impl Edit {
-    pub fn validate(&self, categories: &[String]) -> Result<(), Failure> {
+    pub(super) fn validate(&self, categories: &[String]) -> Result<(), Failure> {
         if let Some(value) = &self.quote {
             required(value.clone(), "quote must contain 1 to 2048 bytes", 2048)?;
         }
@@ -79,7 +69,7 @@ impl Edit {
         Ok(())
     }
 
-    pub fn create(self) -> Result<Quote, Failure> {
+    pub(super) fn create(self) -> Result<Quote, Failure> {
         Ok(Quote {
             quote: self
                 .quote
@@ -94,19 +84,15 @@ impl Edit {
             date_added: Utc::now().date_naive().to_string(),
         })
     }
+}
 
-    pub fn apply(self, record: &mut Quote) {
-        if let Some(quote) = self.quote.flatten() {
-            record.quote = quote;
-        }
-        if let Some(author) = self.author.flatten() {
-            record.author = author;
-        }
-        if let Some(notes) = self.notes {
-            record.notes = notes;
-        }
-        if let Some(category) = self.category {
-            record.category = category;
+impl From<Edit> for Patch {
+    fn from(edit: Edit) -> Self {
+        Self {
+            quote: edit.quote.flatten(),
+            author: edit.author.flatten(),
+            notes: edit.notes,
+            category: edit.category,
         }
     }
 }

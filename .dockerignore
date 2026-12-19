@@ -6,4 +6,7 @@
 !apps/api/**
 !apps/mcp/
 !apps/mcp/**
+!packages/
+!packages/database/
+!packages/database/**
 **/.env

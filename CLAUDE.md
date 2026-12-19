@@ -4,7 +4,8 @@ Before starting a substantial task, check the current [DotMCP development workin
 
 ## Workspace and verification
 
-- `apps/api` owns the HTTP contract and shared persistence used by both interfaces.
+- `apps/api` owns the HTTP contract and selects a store from the runtime configuration.
+- `packages/database` owns PostgreSQL and SQLite connections, the schema and JSON-file persistence.
 - `apps/mcp` is a local stdio client for the API. See its README for connection settings.
 - `apps/kindle` is the standalone Python generator.
 - Run `cargo fmt --all --check`, `cargo clippy --locked --workspace --all-targets -- -D warnings` and `cargo test --locked --workspace`.

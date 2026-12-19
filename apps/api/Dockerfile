@@ -5,6 +5,7 @@ WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
 COPY apps/api/ apps/api/
 COPY apps/mcp/ apps/mcp/
+COPY packages/database/ packages/database/
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/app/target \
     rust_target="$(rustc -vV | sed -n 's/^host: //p')" \

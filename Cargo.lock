@@ -1067,17 +1067,29 @@ dependencies = [
  "axum",
  "base64 0.22.1",
  "chrono",
+ "kuotes-database",
  "rand 0.9.5",
  "serde",
  "serde_json",
- "sqlx",
  "subtle",
- "tempfile",
  "thiserror",
  "tokio",
  "tracing",
  "tracing-subscriber",
  "url",
+]
+
+[[package]]
+name = "kuotes-database"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "thiserror",
+ "tokio",
 ]
 
 [[package]]
