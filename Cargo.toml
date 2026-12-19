@@ -1,0 +1,37 @@
+[workspace]
+resolver = "3"
+members = ["apps/api", "apps/mcp"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.94"
+publish = false
+license = "MIT"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+allow_attributes = "deny"
+cognitive_complexity = "warn"
+dbg_macro = "deny"
+print_stderr = "deny"
+print_stdout = "deny"
+todo = "warn"
+
+# Development builds (`cargo build`, `cargo test`, `make dev`): line tables keep file and line
+# numbers in backtraces, and dependencies carry no debug info, since nobody steps through them.
+# Measured on a larger workspace built from this template: a clean test build 20% faster,
+# `target/` 58% smaller (8.9 GB to 3.7 GB), and a rebuild after an edit to the core a third faster.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+
+# Release builds drop their symbols, which makes the binaries markedly smaller.
+[profile.release]
+strip = true

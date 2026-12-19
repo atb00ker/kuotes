@@ -1,0 +1,9 @@
+**
+!Cargo.toml
+!Cargo.lock
+!apps/
+!apps/api/
+!apps/api/**
+!apps/mcp/
+!apps/mcp/**
+**/.env
