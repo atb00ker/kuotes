@@ -1,0 +1,48 @@
+name: Code quality
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Rust, quote stores and Kindle
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: kuotes_smoke
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+      - run: cargo build --locked --workspace
+      - run: python3 scripts/smoke.py
+        env:
+          KUOTES_TEST_POSTGRES_URL: postgres://postgres:kuotes_smoke@127.0.0.1/postgres
+      - run: python3 scripts/smoke-mcp.py target/debug/kuotes-api target/debug/kuotes-mcp
+      - name: Exercise the Kindle CLI
+        run: |
+          python3 -m venv target/kindle-check
+          target/kindle-check/bin/python -m pip install ./apps/kindle
+          target/kindle-check/bin/python scripts/smoke-kindle.py

@@ -1,0 +1,11 @@
+/target/
+/.run/
+.env
+.venv/
+__pycache__/
+*.egg-info/
+/apps/kindle/data/
+/apps/kindle/output/
+/apps/kindle/build/
+/quotes.json*
+/quotes.db*
