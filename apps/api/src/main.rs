@@ -1,5 +1,4 @@
 mod quote;
-mod store;
 
 use std::{env, net::SocketAddr, path::PathBuf};
 
@@ -11,15 +10,13 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
+use kuotes_database::{Change, Quote, Store, StoreError};
 use rand::seq::IndexedRandom;
 use serde_json::json;
 use subtle::ConstantTimeEq;
 use url::Url;
 
-use crate::{
-    quote::{Edit, Quote, parse_reference, reference},
-    store::{Change, Store},
-};
+use crate::quote::{Edit, parse_reference, reference};
 
 #[derive(Debug, thiserror::Error)]
 enum Failure {
@@ -35,15 +32,12 @@ enum Failure {
     Storage(#[from] anyhow::Error),
 }
 
-impl From<sqlx::Error> for Failure {
-    fn from(error: sqlx::Error) -> Self {
-        if error
-            .as_database_error()
-            .is_some_and(sqlx::error::DatabaseError::is_unique_violation)
-        {
-            Self::Conflict
-        } else {
-            Self::Storage(error.into())
+impl From<StoreError> for Failure {
+    fn from(error: StoreError) -> Self {
+        match error {
+            StoreError::Missing => Self::Missing,
+            StoreError::Conflict => Self::Conflict,
+            StoreError::Storage(error) => Self::Storage(error),
         }
     }
 }
@@ -258,7 +252,7 @@ async fn edit(
     let edit = read_edit(body, &app.categories)?;
     let record = app
         .store
-        .change(Change::Edit(parse_reference(&value)?, edit))
+        .change(Change::Edit(parse_reference(&value)?, edit.into()))
         .await?
         .context("storage did not return edited record")?;
     Ok(record_response(StatusCode::OK, &record))

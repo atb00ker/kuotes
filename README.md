@@ -5,6 +5,7 @@ Kuotes serves an editable quote collection over HTTP and MCP. It also includes t
 | Component | Purpose |
 | --- | --- |
 | [HTTP API](docs/api.md) | Read quotes, edit with a bearer token, and download the collection |
+| `packages/database` | Shared quote persistence and database connections |
 | [MCP server](apps/mcp/README.md) | Use the same API from a local MCP client |
 | [Kindle generator](apps/kindle/README.md) | Generate and rotate cover images from CSV files or interactive input |
 | [Product requirements](docs/product/requirements.md) | Quote fields, storage choices and compatibility requirements |

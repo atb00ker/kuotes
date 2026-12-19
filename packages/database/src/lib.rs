@@ -5,13 +5,67 @@ use std::{
 };
 
 use anyhow::Context;
+use serde::{Deserialize, Serialize};
 use sqlx::{AnyPool, any::AnyPoolOptions};
 use tempfile::NamedTempFile;
 
-use crate::{
-    Failure,
-    quote::{Edit, Quote, Reference},
-};
+#[derive(Clone, Debug, Deserialize, Serialize, sqlx::FromRow)]
+pub struct Quote {
+    pub quote: String,
+    pub author: String,
+    pub notes: Option<String>,
+    pub date_added: String,
+    pub category: Option<String>,
+}
+
+pub type Reference = (String, String);
+
+pub struct Patch {
+    pub quote: Option<String>,
+    pub author: Option<String>,
+    pub notes: Option<Option<String>>,
+    pub category: Option<Option<String>>,
+}
+
+impl Patch {
+    fn apply(self, record: &mut Quote) {
+        if let Some(quote) = self.quote {
+            record.quote = quote;
+        }
+        if let Some(author) = self.author {
+            record.author = author;
+        }
+        if let Some(notes) = self.notes {
+            record.notes = notes;
+        }
+        if let Some(category) = self.category {
+            record.category = category;
+        }
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum StoreError {
+    #[error("quote not found")]
+    Missing,
+    #[error("quote and author already exist")]
+    Conflict,
+    #[error("quote storage unavailable")]
+    Storage(#[from] anyhow::Error),
+}
+
+impl From<sqlx::Error> for StoreError {
+    fn from(error: sqlx::Error) -> Self {
+        if error
+            .as_database_error()
+            .is_some_and(sqlx::error::DatabaseError::is_unique_violation)
+        {
+            Self::Conflict
+        } else {
+            Self::Storage(error.into())
+        }
+    }
+}
 
 const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS quotes (
     quote TEXT NOT NULL CHECK (length(trim(quote)) > 0),
@@ -24,14 +78,17 @@ const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS quotes (
 const FIELDS: &str = "quote, author, notes, date_added, category";
 
 #[derive(Clone)]
-pub enum Store {
+pub struct Store(Backend);
+
+#[derive(Clone)]
+enum Backend {
     Json(PathBuf),
     Sql(AnyPool),
 }
 
 pub enum Change {
     Insert(Quote),
-    Edit(Reference, Edit),
+    Edit(Reference, Patch),
     Delete(Reference),
 }
 
@@ -39,7 +96,7 @@ impl Store {
     pub async fn json(path: PathBuf) -> anyhow::Result<Self> {
         let validation_path = path.clone();
         tokio::task::spawn_blocking(move || read_file(&validation_path)).await??;
-        Ok(Self::Json(path))
+        Ok(Self(Backend::Json(path)))
     }
 
     pub async fn sql(url: &str) -> anyhow::Result<Self> {
@@ -49,17 +106,17 @@ impl Store {
             .connect(url)
             .await?;
         sqlx::query(SCHEMA).execute(&pool).await?;
-        Ok(Self::Sql(pool))
+        Ok(Self(Backend::Sql(pool)))
     }
 
-    pub async fn list(&self) -> Result<Vec<Quote>, Failure> {
-        match self {
-            Self::Sql(pool) => Ok(sqlx::query_as(&format!(
+    pub async fn list(&self) -> Result<Vec<Quote>, StoreError> {
+        match &self.0 {
+            Backend::Sql(pool) => Ok(sqlx::query_as(&format!(
                 "SELECT {FIELDS} FROM quotes ORDER BY quote, author"
             ))
             .fetch_all(pool)
             .await?),
-            Self::Json(path) => {
+            Backend::Json(path) => {
                 let path = path.clone();
                 Ok(tokio::task::spawn_blocking(move || read_file(&path))
                     .await
@@ -68,29 +125,29 @@ impl Store {
         }
     }
 
-    pub async fn get(&self, (quote, author): Reference) -> Result<Quote, Failure> {
-        match self {
-            Self::Sql(pool) => sqlx::query_as(&format!(
+    pub async fn get(&self, (quote, author): Reference) -> Result<Quote, StoreError> {
+        match &self.0 {
+            Backend::Sql(pool) => sqlx::query_as(&format!(
                 "SELECT {FIELDS} FROM quotes WHERE quote = $1 AND author = $2"
             ))
             .bind(quote)
             .bind(author)
             .fetch_optional(pool)
             .await?
-            .ok_or(Failure::Missing),
-            Self::Json(_) => self
+            .ok_or(StoreError::Missing),
+            Backend::Json(_) => self
                 .list()
                 .await?
                 .into_iter()
                 .find(|record| record.quote == quote && record.author == author)
-                .ok_or(Failure::Missing),
+                .ok_or(StoreError::Missing),
         }
     }
 
-    pub async fn change(&self, change: Change) -> Result<Option<Quote>, Failure> {
-        match self {
-            Self::Sql(pool) => change_sql(pool, change).await,
-            Self::Json(path) => {
+    pub async fn change(&self, change: Change) -> Result<Option<Quote>, StoreError> {
+        match &self.0 {
+            Backend::Sql(pool) => change_sql(pool, change).await,
+            Backend::Json(path) => {
                 let path = path.clone();
                 tokio::task::spawn_blocking(move || change_file(&path, change))
                     .await
@@ -100,7 +157,7 @@ impl Store {
     }
 }
 
-async fn change_sql(pool: &AnyPool, change: Change) -> Result<Option<Quote>, Failure> {
+async fn change_sql(pool: &AnyPool, change: Change) -> Result<Option<Quote>, StoreError> {
     match change {
         Change::Insert(record) => {
             sqlx::query("INSERT INTO quotes (quote, author, notes, date_added, category) VALUES ($1, $2, $3, $4, $5)")
@@ -115,8 +172,8 @@ async fn change_sql(pool: &AnyPool, change: Change) -> Result<Option<Quote>, Fai
                  category = CASE WHEN $5 THEN $6 ELSE category END
                  WHERE quote = $7 AND author = $8 RETURNING {FIELDS}"
             ))
-            .bind(edit.quote.flatten())
-            .bind(edit.author.flatten())
+            .bind(edit.quote)
+            .bind(edit.author)
             .bind(edit.notes.is_some())
             .bind(edit.notes.flatten())
             .bind(edit.category.is_some())
@@ -125,7 +182,7 @@ async fn change_sql(pool: &AnyPool, change: Change) -> Result<Option<Quote>, Fai
             .bind(author)
             .fetch_optional(pool)
             .await?
-            .ok_or(Failure::Missing)?;
+            .ok_or(StoreError::Missing)?;
             Ok(Some(record))
         }
         Change::Delete((quote, author)) => {
@@ -135,7 +192,7 @@ async fn change_sql(pool: &AnyPool, change: Change) -> Result<Option<Quote>, Fai
                 .execute(pool)
                 .await?;
             if result.rows_affected() == 0 {
-                return Err(Failure::Missing);
+                return Err(StoreError::Missing);
             }
             Ok(None)
         }
@@ -160,7 +217,7 @@ fn read_file(path: &Path) -> anyhow::Result<Vec<Quote>> {
     }
 }
 
-fn change_file(path: &Path, change: Change) -> Result<Option<Quote>, Failure> {
+fn change_file(path: &Path, change: Change) -> Result<Option<Quote>, StoreError> {
     let lock_path = path.with_added_extension("lock");
     let lock_file = OpenOptions::new()
         .create(true)
@@ -193,7 +250,7 @@ fn change_file(path: &Path, change: Change) -> Result<Option<Quote>, Failure> {
             .count()
             != 1
     {
-        return Err(Failure::Conflict);
+        return Err(StoreError::Conflict);
     }
     let parent = path
         .parent()
@@ -214,9 +271,9 @@ fn change_file(path: &Path, change: Change) -> Result<Option<Quote>, Failure> {
     Ok(result)
 }
 
-fn position(records: &[Quote], (quote, author): Reference) -> Result<usize, Failure> {
+fn position(records: &[Quote], (quote, author): Reference) -> Result<usize, StoreError> {
     records
         .iter()
         .position(|entry| entry.quote == quote && entry.author == author)
-        .ok_or(Failure::Missing)
+        .ok_or(StoreError::Missing)
 }
