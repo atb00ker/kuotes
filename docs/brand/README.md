@@ -44,14 +44,14 @@ Website `<head>`:
 Contrast is WCAG 2.x, against the canvas for text tokens and against accent-strong for on-accent.
 
 | Token | Light | Dark | Use | Contrast |
-|---|---|---|---|---|
-| canvas | #F5F5F6 | #111417 | Page background |  |
-| surface | #FFFFFF | #1A1E23 | Cards, quote panels |  |
-| line | #DDE0E4 | #30363D | Dividers |  |
+| --- | --- | --- | --- | --- |
+| canvas | #F5F5F6 | #111417 | Page background | Not text |
+| surface | #FFFFFF | #1A1E23 | Cards, quote panels | Not text |
+| line | #DDE0E4 | #30363D | Dividers | Not text |
 | fg | #1E252C | #EEF0F2 | Body text, quotes | 14.2 / 16.2 |
 | muted | #59636D | #A8B0B8 | Authors, secondary text | 5.6 / 8.4 |
-| accent | #E8798A | #E8798A | Quote marks, highlights (shapes only) |  |
-| accent-strong | #2F3A45 | #E8798A | Primary button fill |  |
+| accent | #E8798A | #E8798A | Quote marks, highlights (shapes only) | Not text |
+| accent-strong | #2F3A45 | #E8798A | Primary button fill | Not text |
 | on-accent | #FFFFFF | #111417 | Text on accent-strong | 11.6 / 6.6 |
 | accent-text | #B03A52 | #F2A3AF | Links, active tab | 5.4 / 9.4 |
 
