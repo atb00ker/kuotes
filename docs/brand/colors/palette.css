@@ -1,0 +1,21 @@
+/* Kuotes brand kit v1. Colour tokens as light-dark() pairs. */
+:root {
+  color-scheme: light dark;
+  --kuotes-canvas: light-dark(#F5F5F6, #111417);
+  --kuotes-surface: light-dark(#FFFFFF, #1A1E23);
+  --kuotes-line: light-dark(#DDE0E4, #30363D);
+  --kuotes-fg: light-dark(#1E252C, #EEF0F2); /* 14.2 / 16.2 */
+  --kuotes-muted: light-dark(#59636D, #A8B0B8); /* 5.6 / 8.4 */
+  --kuotes-accent: light-dark(#E8798A, #E8798A);
+  --kuotes-accent-strong: light-dark(#2F3A45, #E8798A);
+  --kuotes-on-accent: light-dark(#FFFFFF, #111417); /* 11.6 / 6.6 */
+  --kuotes-accent-text: light-dark(#B03A52, #F2A3AF); /* 5.4 / 9.4 */
+  --kuotes-font-heading: 'Fraunces', 'Inter', system-ui, sans-serif;
+  --kuotes-font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* Logo only */
+  --kuotes-logo-tile: #2F3A45;
+  --kuotes-logo-quote-1: #F6EEE8;
+  --kuotes-logo-quote-2: #E8798A;
+  --kuotes-logo-tile-on-dark: #3B4856;
+}
