@@ -49,8 +49,11 @@ impl IntoResponse for Failure {
             Self::Unauthorized => StatusCode::UNAUTHORIZED,
             Self::Missing => StatusCode::NOT_FOUND,
             Self::Conflict => StatusCode::CONFLICT,
-            Self::Storage(_) => {
-                tracing::error!("quote storage operation failed");
+            Self::Storage(error) => {
+                tracing::error!(
+                    error = format!("{error:#}"),
+                    "quote storage operation failed"
+                );
                 StatusCode::INTERNAL_SERVER_ERROR
             }
         };

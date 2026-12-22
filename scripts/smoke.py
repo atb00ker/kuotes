@@ -1,5 +1,6 @@
 """Exercise the public HTTP contract against disposable quote stores."""
 
+import base64
 import concurrent.futures
 import contextlib
 import datetime
@@ -79,6 +80,8 @@ def check_store(directory, backend, database_url):
     with running(directory, backend, database_url) as origin:
         assert request(origin, "/quotes")[0] == []
         request(origin, "/quotes/random", 404)
+        null_character = base64.urlsafe_b64encode(b'["\\u0000", "Example"]').decode().rstrip("=")
+        request(origin, f"/quotes/{null_character}", 404)
         for invalid_token in (None, "wrong"):
             request(origin, "/quotes", 401, "POST", quote, invalid_token)
         request(origin, "/quotes", 400, "POST", {"quote": "missing author"}, TOKEN)

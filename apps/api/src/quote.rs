@@ -1,5 +1,5 @@
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use chrono::Utc;
+use jiff::{Timestamp, tz::TimeZone};
 use kuotes_database::{Patch, Quote, Reference};
 use serde::{Deserialize, Deserializer};
 
@@ -14,7 +14,11 @@ pub(super) fn parse_reference(value: &str) -> Result<Reference, Failure> {
     let bytes = URL_SAFE_NO_PAD
         .decode(value)
         .map_err(|_| Failure::Missing)?;
-    serde_json::from_slice(&bytes).map_err(|_| Failure::Missing)
+    serde_json::from_slice(&bytes)
+        .ok()
+        // PostgreSQL refuses the null character, and no stored quote has one.
+        .filter(|(quote, author): &Reference| !quote.contains('\0') && !author.contains('\0'))
+        .ok_or(Failure::Missing)
 }
 
 #[derive(Debug, Deserialize)]
@@ -81,7 +85,7 @@ impl Edit {
                 .ok_or(Failure::Invalid("author is required"))?,
             notes: self.notes.flatten(),
             category: self.category.flatten(),
-            date_added: Utc::now().date_naive().to_string(),
+            date_added: Timestamp::now().to_zoned(TimeZone::UTC).date().to_string(),
         })
     }
 }

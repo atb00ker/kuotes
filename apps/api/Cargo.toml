@@ -10,7 +10,7 @@ license.workspace = true
 anyhow = "1"
 axum = "0.8"
 base64 = "0.22"
-chrono = "0.4"
+jiff = "0.2"
 kuotes-database = { path = "../../packages/database" }
 rand = "0.9"
 serde = { version = "1", features = ["derive"] }

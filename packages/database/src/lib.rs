@@ -6,7 +6,7 @@ use std::{
 
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
-use sqlx::{AnyPool, any::AnyPoolOptions};
+use sqlx::{AnyPool, AssertSqlSafe, any::AnyPoolOptions};
 use tempfile::NamedTempFile;
 
 #[derive(Clone, Debug, Deserialize, Serialize, sqlx::FromRow)]
@@ -111,9 +111,9 @@ impl Store {
 
     pub async fn list(&self) -> Result<Vec<Quote>, StoreError> {
         match &self.0 {
-            Backend::Sql(pool) => Ok(sqlx::query_as(&format!(
+            Backend::Sql(pool) => Ok(sqlx::query_as(AssertSqlSafe(format!(
                 "SELECT {FIELDS} FROM quotes ORDER BY quote, author"
-            ))
+            )))
             .fetch_all(pool)
             .await?),
             Backend::Json(path) => {
@@ -127,9 +127,9 @@ impl Store {
 
     pub async fn get(&self, (quote, author): Reference) -> Result<Quote, StoreError> {
         match &self.0 {
-            Backend::Sql(pool) => sqlx::query_as(&format!(
+            Backend::Sql(pool) => sqlx::query_as(AssertSqlSafe(format!(
                 "SELECT {FIELDS} FROM quotes WHERE quote = $1 AND author = $2"
-            ))
+            )))
             .bind(quote)
             .bind(author)
             .fetch_optional(pool)
@@ -166,12 +166,12 @@ async fn change_sql(pool: &AnyPool, change: Change) -> Result<Option<Quote>, Sto
             Ok(Some(record))
         }
         Change::Edit((quote, author), edit) => {
-            let record = sqlx::query_as(&format!(
+            let record = sqlx::query_as(AssertSqlSafe(format!(
                 "UPDATE quotes SET quote = COALESCE($1, quote), author = COALESCE($2, author),
                  notes = CASE WHEN $3 THEN $4 ELSE notes END,
                  category = CASE WHEN $5 THEN $6 ELSE category END
                  WHERE quote = $7 AND author = $8 RETURNING {FIELDS}"
-            ))
+            )))
             .bind(edit.quote)
             .bind(edit.author)
             .bind(edit.notes.is_some())
