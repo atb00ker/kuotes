@@ -38,3 +38,7 @@ This starts with an empty JSON collection and public reads. Set `KUOTES_EDIT_TOK
 For the Kindle app, run `pip install .` and `python src/main.py` from `apps/kindle`. Place local CSV files in `apps/kindle/data/`. Generated images go to `apps/kindle/output/`.
 
 See [development guidance](CLAUDE.md) for verification commands and [template provenance](docs/template/README.md) for the RustInit import.
+
+## License
+
+[MIT](LICENSE). The Kuotes™ name and logo are trademarks of this project and are not covered by the license. See [TRADEMARKS.md](TRADEMARKS.md) before using them anywhere else.
